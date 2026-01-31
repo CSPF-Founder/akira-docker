@@ -1,0 +1,45 @@
+services:
+  akira:
+    image: cysecurity/akira:latest
+    container_name: akira
+    restart: unless-stopped
+    ports:
+      - "8585:80"
+    environment:
+      - DATABASE_URL=postgres://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}
+      - FORCE_HTTPS=${FORCE_HTTPS:-false}
+    volumes:
+      - akira_logs:/var/www/html/assets/logs
+      - akira_config:/var/www/html/config/local
+    networks:
+      - akira-network
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    container_name: akira-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASS}
+      - POSTGRES_DB=${DB_NAME}
+    volumes:
+      - akira_db:/var/lib/postgresql/data
+    networks:
+      - akira-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  akira_db:
+  akira_logs:
+  akira_config:
+
+networks:
+  akira-network:
+    driver: bridge
